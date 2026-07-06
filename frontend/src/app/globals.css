@@ -1,0 +1,92 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Design tokens (light/dark selected pairs, not auto-flipped).
+ * Values follow a validated, colorblind-safe reference palette:
+ * ink hierarchy for text, one accent hue, reserved status colors.
+ */
+:root {
+  --page: #f9f9f7;
+  --surface: #fcfcfb;
+  --ink: #0b0b0b;
+  --ink-2: #52514e;
+  --ink-3: #898781;
+  --hairline: #e1e0d9;
+  --edge: rgba(11, 11, 11, 0.1);
+  --accent: #2a78d6;
+  --accent-strong: #256abf;
+  --accent-soft: rgba(42, 120, 214, 0.1);
+  --good: #006300;
+  --good-soft: rgba(12, 163, 12, 0.1);
+  --serious: #b45309;
+  --serious-soft: rgba(236, 131, 90, 0.14);
+  --bad: #d03b3b;
+  --bad-soft: rgba(208, 59, 59, 0.08);
+}
+
+.dark {
+  --page: #0d0d0d;
+  --surface: #1a1a19;
+  --ink: #ffffff;
+  --ink-2: #c3c2b7;
+  --ink-3: #898781;
+  --hairline: #2c2c2a;
+  --edge: rgba(255, 255, 255, 0.1);
+  --accent: #3987e5;
+  --accent-strong: #5598e7;
+  --accent-soft: rgba(57, 135, 229, 0.16);
+  --good: #0ca30c;
+  --good-soft: rgba(12, 163, 12, 0.16);
+  --serious: #ec835a;
+  --serious-soft: rgba(236, 131, 90, 0.16);
+  --bad: #e66767;
+  --bad-soft: rgba(230, 103, 103, 0.12);
+}
+
+@theme inline {
+  --color-page: var(--page);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-hairline: var(--hairline);
+  --color-edge: var(--edge);
+  --color-accent: var(--accent);
+  --color-accent-strong: var(--accent-strong);
+  --color-accent-soft: var(--accent-soft);
+  --color-good: var(--good);
+  --color-good-soft: var(--good-soft);
+  --color-serious: var(--serious);
+  --color-serious-soft: var(--serious-soft);
+  --color-bad: var(--bad);
+  --color-bad-soft: var(--bad-soft);
+  --font-sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  background: var(--page);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Slim, token-colored scrollbars inside data tables. */
+.slim-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: var(--ink-3) transparent;
+}
+.slim-scrollbar::-webkit-scrollbar {
+  height: 8px;
+  width: 8px;
+}
+.slim-scrollbar::-webkit-scrollbar-thumb {
+  background: var(--hairline);
+  border-radius: 4px;
+}
