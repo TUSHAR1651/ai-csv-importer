@@ -50,9 +50,9 @@ export function normalizeRecord(raw: LlmRecord): LeadRecord {
   let countryCode = get("country_code");
   if (/^\+?\d{1,4}$/.test(countryCode)) countryCode = `+${digitsOnly(countryCode)}`;
 
-  // Strip formatting noise from the mobile itself ("+91-98765 43210" etc.).
+  // Strip formatting noise from the mobile itself ("p:+91-98765 43210" etc.).
   if (mobile) {
-    const cleaned = mobile.replace(/[\s\-().]/g, "");
+    const cleaned = mobile.replace(/[\s\-().]/g, "").replace(/^[^+\d]+/, "");
     // If the model left a dialing prefix on the number, peel it off.
     if (cleaned.startsWith("+") && countryCode && cleaned.startsWith(countryCode)) {
       mobile = cleaned.slice(countryCode.length);

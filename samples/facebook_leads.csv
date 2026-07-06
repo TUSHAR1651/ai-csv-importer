@@ -1,0 +1,8 @@
+created_time,ad_id,ad_name,adset_name,campaign_name,form_id,platform,full_name,email,phone_number,city,custom_question_budget
+2026-05-13T14:20:48+05:30,238811,Leads-May-A,Homebuyers 25-45,Eden Park Phase 2,88123,fb,john doe,john.doe@example.com,p:+919876543210,Mumbai,80-90L
+2026-05-13T15:02:11+05:30,238811,Leads-May-A,Homebuyers 25-45,Eden Park Phase 2,88123,ig,PRIYA SINGH,priya.singh@example.com; priya.s@work.in,+91 88776 65544,Pune,1.2Cr
+2026-05-14T09:45:03+05:30,238812,Leads-May-B,NRI Investors,Meridian Tower Launch,88123,fb,Rajesh Patel,rajesh.patel@example.com,00919812345670,Ahmedabad,
+2026-05-14T11:12:59+05:30,238812,Leads-May-B,NRI Investors,Meridian Tower Launch,88123,fb,Sarah Johnson,sarah.j@example.co.uk,+44 7911 123456,London,
+2026-05-15T18:30:00+05:30,238813,Leads-May-C,Retargeting,Sarjapur Plots Summer,88124,ig,amit k,,9.19812345671E+11,Bengaluru,45L
+2026-05-15T19:01:22+05:30,238813,Leads-May-C,Retargeting,Sarjapur Plots Summer,88124,fb,Test Lead,,,Bengaluru,
+2026-05-16T08:15:47+05:30,238814,Leads-May-D,Lookalike 1%,Eden Park Phase 2,88125,fb,Meera Iyer,meera.iyer@example.com,+91-98111-22334 / +91-98111-22335,Chennai,60L

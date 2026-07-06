@@ -98,6 +98,13 @@ describe("normalizeRecord", () => {
       expect(record.mobile_without_country_code).toBe("9876543210");
     });
 
+    it("strips Facebook-style 'p:' prefixes and other leading junk", () => {
+      const record = normalizeRecord(
+        llmRecord(0, { mobile_without_country_code: "p:+919876543210" }),
+      );
+      expect(record.mobile_without_country_code).toBe("919876543210");
+    });
+
     it("expands Excel scientific notation", () => {
       const record = normalizeRecord(
         llmRecord(0, { mobile_without_country_code: "9.19876543211E+11" }),

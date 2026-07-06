@@ -22,11 +22,12 @@ export class MockProvider implements LlmProvider {
   }
 }
 
+/** Keywords in priority order — earlier keywords win over later ones. */
 const HEADER_KEYWORDS: Partial<Record<CrmField, string[]>> = {
-  created_at: ["created", "date", "time", "submitted", "timestamp"],
-  name: ["name", "fullname", "lead", "contact", "user"],
+  created_at: ["created", "submitted", "date", "timestamp", "time"],
+  name: ["full name", "name", "client", "customer", "lead", "user"],
   email: ["email", "mail"],
-  mobile_without_country_code: ["phone", "mobile", "contact number", "whatsapp", "tel"],
+  mobile_without_country_code: ["phone", "mobile", "whatsapp", "tel", "contact"],
   company: ["company", "organization", "organisation", "firm", "business"],
   city: ["city", "town"],
   state: ["state", "province", "region"],
@@ -50,6 +51,22 @@ function normalizeHeader(header: string): string {
   return header.toLowerCase().replace(/[^a-z0-9 ]/g, " ");
 }
 
+/** First unclaimed non-empty header matching the highest-priority keyword. */
+function findHeader(
+  data: Record<string, string>,
+  keywords: string[],
+  claimed: Set<string>,
+): string | undefined {
+  for (const keyword of keywords) {
+    const match = Object.entries(data).find(
+      ([header, value]) =>
+        !claimed.has(header) && Boolean(value) && normalizeHeader(header).includes(keyword),
+    );
+    if (match) return match[0];
+  }
+  return undefined;
+}
+
 function mapRow(rowIndex: number, data: Record<string, string>): Record<string, unknown> {
   const record: Record<string, unknown> = { row_index: rowIndex };
   for (const field of CRM_FIELDS) record[field] = "";
@@ -58,14 +75,10 @@ function mapRow(rowIndex: number, data: Record<string, string>): Record<string, 
   for (const field of CRM_FIELDS) {
     const keywords = HEADER_KEYWORDS[field];
     if (!keywords) continue;
-    for (const [header, value] of Object.entries(data)) {
-      if (claimed.has(header) || !value) continue;
-      const normalized = normalizeHeader(header);
-      if (keywords.some((keyword) => normalized.includes(keyword))) {
-        record[field] = value;
-        claimed.add(header);
-        break;
-      }
+    const header = findHeader(data, keywords, claimed);
+    if (header) {
+      record[field] = data[header] ?? "";
+      claimed.add(header);
     }
   }
 

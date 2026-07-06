@@ -3,6 +3,17 @@ import { createApp } from "./app.js";
 import { loadEnv } from "./config/env.js";
 
 async function main(): Promise<void> {
+  // Zero-config dev experience: with no provider configured at all, run the
+  // keyless mock. Explicit configuration stays strict — AI_PROVIDER=gemini
+  // without GEMINI_API_KEY still fails fast.
+  if (!process.env.AI_PROVIDER && !process.env.GEMINI_API_KEY) {
+    console.warn(
+      "[api] no AI provider configured — using the mock provider (header matching, no AI). " +
+        "Set AI_PROVIDER + an API key in backend/.env for real extraction.",
+    );
+    process.env.AI_PROVIDER = "mock";
+  }
+
   const env = loadEnv();
   const app = await createApp(env);
 
