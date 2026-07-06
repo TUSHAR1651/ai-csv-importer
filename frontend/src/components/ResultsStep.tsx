@@ -116,6 +116,7 @@ export function ResultsStep({ summary, imported, skipped, error, onRestart }: Re
 
       {tab === "imported" ? (
         <VirtualTable
+          key="imported"
           headers={[...CRM_FIELDS]}
           rows={importedRows}
           maxHeight={480}
@@ -123,6 +124,7 @@ export function ResultsStep({ summary, imported, skipped, error, onRestart }: Re
         />
       ) : (
         <VirtualTable
+          key="skipped"
           headers={["row", "reason", "detail", "original data"]}
           rows={skippedRows}
           maxHeight={480}
