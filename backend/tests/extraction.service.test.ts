@@ -104,6 +104,38 @@ describe("runExtraction", () => {
     expect(result.imported.every((r) => r.email === "a@x.com")).toBe(true);
   });
 
+  it("ignores a garbage record with a bad row_index instead of binding it to row 0", async () => {
+    // A hallucinated record with row_index null coerces to nothing now; the
+    // genuine row-0 record that follows must win.
+    const provider = scriptedProvider(() =>
+      JSON.stringify({
+        records: [
+          { row_index: null, name: "GARBAGE", email: "garbage@x.com" },
+          llmRecord(0, { name: "Real Lead", email: "real@x.com" }),
+          llmRecord(1, { name: "Second", email: "second@x.com" }),
+        ],
+      }),
+    );
+    const result = await runExtraction(ROWS.slice(0, 2), { ...baseOptions, provider });
+    expect(result.imported).toHaveLength(2);
+    expect(result.imported.find((r) => r.row_index === 0)?.name).toBe("Real Lead");
+    expect(result.imported.some((r) => r.name === "GARBAGE")).toBe(false);
+  });
+
+  it("keeps valid records when a sibling record is malformed", async () => {
+    const provider = scriptedProvider(() =>
+      JSON.stringify({
+        records: [
+          { row_index: "not-a-number", email: "junk@x.com" },
+          llmRecord(0, { email: "a@x.com" }),
+          llmRecord(1, { email: "b@x.com" }),
+        ],
+      }),
+    );
+    const result = await runExtraction(ROWS.slice(0, 2), { ...baseOptions, provider });
+    expect(result.imported.map((r) => r.row_index)).toEqual([0, 1]);
+  });
+
   it("marks all rows of a batch AI_FAILED after retries are exhausted", async () => {
     const provider = scriptedProvider(() => new RetryableError("model exploded"));
     const result = await runExtraction(ROWS.slice(0, 2), { ...baseOptions, provider });

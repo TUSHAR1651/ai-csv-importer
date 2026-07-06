@@ -35,15 +35,27 @@ export function splitEmails(value: string): string[] {
 }
 
 /**
+ * A value looks like a real phone number: 7–15 digits (E.164 caps national
+ * numbers at 15) and not a placeholder like all-zeros or a single repeated
+ * digit. Guards against junk ("0000000") and merged mega-numbers.
+ */
+export function isPlausiblePhone(value: string): boolean {
+  const digits = digitsOnly(value);
+  if (digits.length < 7 || digits.length > 15) return false;
+  return new Set(digits).size > 1;
+}
+
+/**
  * Split a cell that may contain several phone numbers. Separators are
- * commas/semicolons/slashes/newlines — NOT single spaces, which legitimately
- * appear inside one number ("+91 98765 43210").
+ * commas/semicolons/slashes/pipes/newlines, the words "and"/"&", and runs of
+ * TWO+ spaces — but NOT a single space, which legitimately appears inside one
+ * number ("+91 98765 43210"). Only plausible numbers survive.
  */
 export function splitPhones(value: string): string[] {
   return value
-    .split(/[,;/|\n]+|\s{3,}/)
+    .split(/[,;/|\n]+|\s+and\s+|\s*&\s*|\s{2,}/i)
     .map((part) => part.trim())
-    .filter((part) => digitsOnly(part).length >= 7);
+    .filter(isPlausiblePhone);
 }
 
 /**

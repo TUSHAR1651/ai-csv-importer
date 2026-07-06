@@ -40,7 +40,13 @@ export async function retry<T>(
       lastError = error;
       onRetry?.(error, attempt + 1);
       const backoff = Math.min(maxDelayMs, baseDelayMs * 2 ** (attempt - 1));
-      const delay = error.retryAfterMs ?? Math.random() * backoff;
+      // A server-suggested Retry-After is respected but still clamped to
+      // maxDelayMs, so a large value can't stall the held-open request past a
+      // proxy's idle timeout.
+      const delay =
+        error.retryAfterMs !== undefined
+          ? Math.min(error.retryAfterMs, maxDelayMs)
+          : Math.random() * backoff;
       await sleep(delay, signal);
     }
   }

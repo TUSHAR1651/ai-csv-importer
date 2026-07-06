@@ -1,5 +1,6 @@
+import { z } from "zod";
 import { ProviderConfigError, type BatchRow, type LlmProvider } from "../llm/provider.js";
-import { LlmEnvelopeSchema, type LlmRecord } from "../schemas/lead.schema.js";
+import { LlmRecordSchema, type LlmRecord } from "../schemas/lead.schema.js";
 import type { LeadRecord, SkippedRecord } from "../types/events.js";
 import { chunk } from "../utils/chunk.js";
 import { mapWithConcurrency } from "../utils/pool.js";
@@ -7,6 +8,9 @@ import { retry, RetryableError } from "../utils/retry.js";
 import { stripCodeFences } from "../utils/strings.js";
 import { isEmptyRow } from "./csv.service.js";
 import { applySkipRule, normalizeRecord } from "./normalize.service.js";
+
+/** Only the outer shape; each record is validated individually in reconcile. */
+const LlmRecordsEnvelope = z.object({ records: z.array(z.unknown()) });
 
 export interface ExtractionOptions {
   provider: LlmProvider;
@@ -181,18 +185,23 @@ function reconcile(
     );
   }
 
-  const result = LlmEnvelopeSchema.safeParse(parsed);
-  if (!result.success) {
-    const issue = result.error.issues[0];
+  // The envelope must be shaped { records: [...] }; individual records are
+  // validated one at a time below so a single malformed record (e.g. a
+  // hallucinated null row_index) can't discard its valid siblings.
+  const envelope = LlmRecordsEnvelope.safeParse(parsed);
+  if (!envelope.success) {
     throw new RetryableError(
-      `your response did not match the required schema at "${issue?.path.join(".")}": ${issue?.message}`,
+      `your response must be a JSON object of the form {"records":[...]}; respond with ONLY that object`,
     );
   }
 
   const validIndices = new Set(pending.map((row) => row.row_index));
-  for (const record of result.data.records) {
-    if (validIndices.has(record.row_index) && !resolved.has(record.row_index)) {
-      resolved.set(record.row_index, record);
+  for (const candidate of envelope.data.records) {
+    const record = LlmRecordSchema.safeParse(candidate);
+    if (!record.success) continue; // skip garbage records; row is re-requested
+    const { row_index } = record.data;
+    if (validIndices.has(row_index) && !resolved.has(row_index)) {
+      resolved.set(row_index, record.data);
     }
   }
 }

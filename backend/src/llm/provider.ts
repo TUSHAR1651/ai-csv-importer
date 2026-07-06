@@ -65,35 +65,56 @@ export function classifyHttpError(
 }
 
 /**
- * fetch() with a per-call timeout, caller cancellation, and error
- * classification shared by all HTTP providers.
+ * POST to a provider and return its parsed JSON body. Handles, under a single
+ * per-call timeout, all three failure phases: the initial fetch, reading the
+ * body (a mid-body timeout or reset is retryable, not fatal), and JSON parsing
+ * (a proxy's non-JSON 200 interstitial is retryable too). Caller cancellation
+ * (client disconnect) always propagates as fatal.
  */
-export async function providerFetch(
+export async function providerFetchJson(
   provider: string,
   url: string,
   init: RequestInit,
   options: { timeoutMs: number; signal?: AbortSignal },
-): Promise<Response> {
+): Promise<unknown> {
   const timeout = AbortSignal.timeout(options.timeoutMs);
   const signal = options.signal ? AbortSignal.any([options.signal, timeout]) : timeout;
+
+  const asRetryable = (error: unknown, phase: string): never => {
+    if (options.signal?.aborted) throw options.signal.reason ?? error;
+    if (timeout.aborted) {
+      throw new RetryableError(`${provider}: timed out ${phase} after ${options.timeoutMs}ms`);
+    }
+    throw new RetryableError(`${provider}: error ${phase}`, { cause: error });
+  };
 
   let response: Response;
   try {
     response = await fetch(url, { ...init, signal });
   } catch (error) {
-    // Caller cancelled (client disconnected) — fatal, not retryable.
-    if (options.signal?.aborted) throw options.signal.reason ?? error;
-    if (timeout.aborted) {
-      throw new RetryableError(`${provider}: request timed out after ${options.timeoutMs}ms`);
-    }
-    throw new RetryableError(`${provider}: network error`, { cause: error });
+    asRetryable(error, "sending request");
+    throw error; // unreachable; satisfies control-flow analysis
   }
 
   if (!response.ok) {
     const body = await response.text().catch(() => "");
     throw classifyHttpError(provider, response.status, body, response.headers.get("retry-after"));
   }
-  return response;
+
+  let text: string;
+  try {
+    text = await response.text();
+  } catch (error) {
+    return asRetryable(error, "reading response body");
+  }
+
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    throw new RetryableError(
+      `${provider}: response body was not valid JSON: ${text.slice(0, 120)}`,
+    );
+  }
 }
 
 /** Strip `additionalProperties` for providers whose schema dialect rejects it. */

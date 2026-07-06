@@ -1,7 +1,7 @@
 import type { Env } from "../config/env.js";
 import { llmEnvelopeJsonSchema } from "../schemas/lead.schema.js";
 import { buildUserMessage, SYSTEM_PROMPT } from "./prompt.js";
-import { providerFetch, type ExtractRequest, type LlmProvider } from "./provider.js";
+import { providerFetchJson, type ExtractRequest, type LlmProvider } from "./provider.js";
 
 const URL = "https://api.anthropic.com/v1/messages";
 const API_VERSION = "2023-06-01";
@@ -32,7 +32,7 @@ export class AnthropicProvider implements LlmProvider {
   }
 
   async extract(request: ExtractRequest, signal?: AbortSignal): Promise<string> {
-    const response = await providerFetch(
+    const payload = (await providerFetchJson(
       this.name,
       URL,
       {
@@ -64,9 +64,8 @@ export class AnthropicProvider implements LlmProvider {
         }),
       },
       { timeoutMs: this.timeoutMs, signal },
-    );
+    )) as AnthropicResponse;
 
-    const payload = (await response.json()) as AnthropicResponse;
     if (payload.stop_reason === "refusal") {
       throw new Error("anthropic: request was declined by safety classifiers");
     }

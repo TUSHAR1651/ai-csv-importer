@@ -2,7 +2,7 @@ import type { Env } from "../config/env.js";
 import { llmEnvelopeJsonSchema } from "../schemas/lead.schema.js";
 import { buildUserMessage, SYSTEM_PROMPT } from "./prompt.js";
 import {
-  providerFetch,
+  providerFetchJson,
   stripAdditionalProperties,
   type ExtractRequest,
   type LlmProvider,
@@ -32,7 +32,7 @@ export class GeminiProvider implements LlmProvider {
   }
 
   async extract(request: ExtractRequest, signal?: AbortSignal): Promise<string> {
-    const response = await providerFetch(
+    const payload = (await providerFetchJson(
       this.name,
       `${BASE_URL}/${this.model}:generateContent`,
       {
@@ -61,9 +61,8 @@ export class GeminiProvider implements LlmProvider {
         }),
       },
       { timeoutMs: this.timeoutMs, signal },
-    );
+    )) as GeminiResponse;
 
-    const payload = (await response.json()) as GeminiResponse;
     const text = payload.candidates?.[0]?.content?.parts
       ?.map((part) => part.text ?? "")
       .join("");

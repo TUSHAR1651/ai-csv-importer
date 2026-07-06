@@ -98,6 +98,22 @@ describe("normalizeRecord", () => {
       expect(record.mobile_without_country_code).toBe("9876543210");
     });
 
+    it("peels a leading dialing code even without a '+' on the mobile", () => {
+      const record = normalizeRecord(
+        llmRecord(0, { country_code: "+91", mobile_without_country_code: "919876543210" }),
+      );
+      expect(record.country_code).toBe("+91");
+      expect(record.mobile_without_country_code).toBe("9876543210");
+    });
+
+    it("does not over-peel when the number would become too short", () => {
+      // "9198765" starts with "91" but is only 7 digits — peeling would leave 5.
+      const record = normalizeRecord(
+        llmRecord(0, { country_code: "+91", mobile_without_country_code: "9198765" }),
+      );
+      expect(record.mobile_without_country_code).toBe("9198765");
+    });
+
     it("strips Facebook-style 'p:' prefixes and other leading junk", () => {
       const record = normalizeRecord(
         llmRecord(0, { mobile_without_country_code: "p:+919876543210" }),
@@ -150,5 +166,43 @@ describe("applySkipRule", () => {
   it("skips records whose mobile is too short to be real", () => {
     const record = normalizeRecord(llmRecord(0, { mobile_without_country_code: "12345" }));
     expect(applySkipRule(record).skip).toBe(true);
+  });
+
+  it("skips placeholder junk phones (all zeros / single repeated digit)", () => {
+    for (const junk of ["0000000", "0000000000", "1111111111"]) {
+      const record = normalizeRecord(llmRecord(0, { mobile_without_country_code: junk }));
+      expect(record.mobile_without_country_code, junk).toBe("");
+      expect(applySkipRule(record).skip, junk).toBe(true);
+    }
+  });
+});
+
+describe("normalizeRecord — multi-value phone splitting", () => {
+  it("splits numbers separated by two+ spaces (keeps single-space grouping intact)", () => {
+    const record = normalizeRecord(
+      llmRecord(0, { mobile_without_country_code: "9876543210  9123456789" }),
+    );
+    expect(record.mobile_without_country_code).toBe("9876543210");
+    expect(record.crm_note).toContain("other mobiles: 9123456789");
+  });
+
+  it("splits numbers separated by 'and' or '&'", () => {
+    const a = normalizeRecord(
+      llmRecord(0, { mobile_without_country_code: "9876543210 and 9123456789" }),
+    );
+    expect(a.mobile_without_country_code).toBe("9876543210");
+    expect(a.crm_note).toContain("other mobiles: 9123456789");
+
+    const b = normalizeRecord(
+      llmRecord(0, { mobile_without_country_code: "9876543210 & 9123456789" }),
+    );
+    expect(b.mobile_without_country_code).toBe("9876543210");
+  });
+
+  it("does not keep a comma-joined pair of sub-7-digit fragments as a mobile", () => {
+    const record = normalizeRecord(
+      llmRecord(0, { mobile_without_country_code: "12345,67890" }),
+    );
+    expect(record.mobile_without_country_code).toBe("");
   });
 });

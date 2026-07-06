@@ -1,7 +1,7 @@
 import type { Env } from "../config/env.js";
 import { llmEnvelopeJsonSchema } from "../schemas/lead.schema.js";
 import { buildUserMessage, SYSTEM_PROMPT } from "./prompt.js";
-import { providerFetch, type ExtractRequest, type LlmProvider } from "./provider.js";
+import { providerFetchJson, type ExtractRequest, type LlmProvider } from "./provider.js";
 
 const URL = "https://api.openai.com/v1/chat/completions";
 const DEFAULT_MODEL = "gpt-4o-mini";
@@ -27,7 +27,7 @@ export class OpenAiProvider implements LlmProvider {
   }
 
   async extract(request: ExtractRequest, signal?: AbortSignal): Promise<string> {
-    const response = await providerFetch(
+    const payload = (await providerFetchJson(
       this.name,
       URL,
       {
@@ -54,9 +54,8 @@ export class OpenAiProvider implements LlmProvider {
         }),
       },
       { timeoutMs: this.timeoutMs, signal },
-    );
+    )) as OpenAiResponse;
 
-    const payload = (await response.json()) as OpenAiResponse;
     const text = payload.choices?.[0]?.message?.content;
     if (!text) {
       throw new Error(

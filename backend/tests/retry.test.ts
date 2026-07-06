@@ -52,6 +52,20 @@ describe("retry", () => {
     expect(fn).toHaveBeenCalledTimes(2);
   });
 
+  it("clamps a large Retry-After to maxDelayMs", async () => {
+    vi.useFakeTimers();
+    const fn = vi
+      .fn()
+      .mockRejectedValueOnce(new RetryableError("429", { retryAfterMs: 120_000 }))
+      .mockResolvedValueOnce("ok");
+
+    const promise = retry(fn, { attempts: 2, baseDelayMs: 1, maxDelayMs: 15_000 });
+    // Would still be sleeping at 120s if uncapped; clamp fires at 15s.
+    await vi.advanceTimersByTimeAsync(15_000);
+    await expect(promise).resolves.toBe("ok");
+    expect(fn).toHaveBeenCalledTimes(2);
+  });
+
   it("aborts the backoff sleep when the signal fires", async () => {
     vi.useFakeTimers();
     const controller = new AbortController();

@@ -62,8 +62,21 @@ const llmRecordShape = Object.fromEntries(
  * semantic (enums, dates, skip rules) is enforced later by the normalizer,
  * never trusted from the model.
  */
+/**
+ * Strict row_index: accept a real integer or an all-digit string only.
+ * Plain z.coerce.number() would turn null / "" / false / [] into 0 (via
+ * Number()), silently binding a hallucinated record to input row 0. Anything
+ * that isn't clearly an index becomes NaN and fails validation, so the record
+ * is rejected and its row is re-requested instead of corrupted.
+ */
+const rowIndex = z.preprocess((v) => {
+  if (typeof v === "number") return v;
+  if (typeof v === "string" && /^\d+$/.test(v.trim())) return Number(v.trim());
+  return Number.NaN;
+}, z.number().int().nonnegative());
+
 export const LlmRecordSchema = z.object({
-  row_index: z.coerce.number().int().nonnegative(),
+  row_index: rowIndex,
   ...llmRecordShape,
 });
 

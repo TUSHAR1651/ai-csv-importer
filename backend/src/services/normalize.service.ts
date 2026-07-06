@@ -11,6 +11,7 @@ import {
   digitsOnly,
   escapeNewlines,
   expandScientificNotation,
+  isPlausiblePhone,
   looksLikeEmail,
   splitEmails,
   splitPhones,
@@ -40,10 +41,10 @@ export function normalizeRecord(raw: LlmRecord): LeadRecord {
   const email = emails[0] ?? "";
   if (emails.length > 1) noteParts.push(`other emails: ${emails.slice(1).join(", ")}`);
 
-  // --- mobile: expand Excel scientific notation, first wins ---------------
+  // --- mobile: expand Excel scientific notation, first plausible wins -----
   const mobileRaw = expandScientificNotation(get("mobile_without_country_code"));
   const mobiles = splitPhones(mobileRaw);
-  let mobile = mobiles[0] ?? (digitsOnly(mobileRaw).length >= 7 ? mobileRaw : "");
+  let mobile = mobiles[0] ?? "";
   if (mobiles.length > 1) noteParts.push(`other mobiles: ${mobiles.slice(1).join(", ")}`);
 
   // --- country code: canonicalize to "+NN" when it is a dialing code ------
@@ -52,13 +53,18 @@ export function normalizeRecord(raw: LlmRecord): LeadRecord {
 
   // Strip formatting noise from the mobile itself ("p:+91-98765 43210" etc.).
   if (mobile) {
-    const cleaned = mobile.replace(/[\s\-().]/g, "").replace(/^[^+\d]+/, "");
-    // If the model left a dialing prefix on the number, peel it off.
-    if (cleaned.startsWith("+") && countryCode && cleaned.startsWith(countryCode)) {
-      mobile = cleaned.slice(countryCode.length);
-    } else {
-      mobile = cleaned.replace(/^\+/, "");
-    }
+    // Drop separators, any leading non-phone junk, and a leading "+".
+    const cleaned = mobile
+      .replace(/[\s\-().]/g, "")
+      .replace(/^[^+\d]+/, "")
+      .replace(/^\+/, "");
+    // Peel a leading dialing code the model left on the number, whether or
+    // not it carried a "+" — compare on digits so "+91" matches "91987...".
+    const codeDigits = digitsOnly(countryCode);
+    mobile =
+      codeDigits && cleaned.startsWith(codeDigits) && cleaned.length > codeDigits.length + 6
+        ? cleaned.slice(codeDigits.length)
+        : cleaned;
   }
 
   // --- crm_status: strict enum; unknown values downgraded into the note ---
@@ -126,7 +132,7 @@ export interface SkipDecision {
  */
 export function applySkipRule(record: LeadRecord): SkipDecision {
   const hasEmail = looksLikeEmail(record.email);
-  const hasMobile = digitsOnly(record.mobile_without_country_code).length >= 7;
+  const hasMobile = isPlausiblePhone(record.mobile_without_country_code);
   if (hasEmail || hasMobile) return { skip: false };
   return {
     skip: true,

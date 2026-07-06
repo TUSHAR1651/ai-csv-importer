@@ -44,12 +44,17 @@ export function sniffDelimiter(firstLine: string): string {
  * and dedupe repeats (`phone`, `phone_2`) so no cell is silently dropped.
  */
 export function normalizeHeaders(rawHeaders: string[]): string[] {
-  const seen = new Map<string, number>();
+  // `used` tracks every EMITTED key, so a generated suffix like "phone_2"
+  // can never silently collide with a later literal "phone_2" header and
+  // overwrite its column — the colliding one is bumped again instead.
+  const used = new Set<string>();
   return rawHeaders.map((raw, index) => {
     const base = raw.trim() || `column_${index + 1}`;
-    const count = seen.get(base) ?? 0;
-    seen.set(base, count + 1);
-    return count === 0 ? base : `${base}_${count + 1}`;
+    let candidate = base;
+    let suffix = 2;
+    while (used.has(candidate)) candidate = `${base}_${suffix++}`;
+    used.add(candidate);
+    return candidate;
   });
 }
 
